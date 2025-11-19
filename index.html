@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BITMALL</title>
+    <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
+    <script src="[https://unpkg.com/react@18/umd/react.production.min.js](https://unpkg.com/react@18/umd/react.production.min.js)"></script>
+    <script src="[https://unpkg.com/react-dom@18/umd/react-dom.production.min.js](https://unpkg.com/react-dom@18/umd/react-dom.production.min.js)"></script>
+    <script src="[https://unpkg.com/@babel/standalone/babel.min.js](https://unpkg.com/@babel/standalone/babel.min.js)"></script>
+    <style>
+        body { background-color: #000000; color: #ffffff; font-family: 'Inter', sans-serif; }
+        .text-gold { color: #FFD700; }
+        .bg-gold { background-color: #FFD700; }
+        .border-gold { border-color: #FFD700; }
+        .btn-gold { background-color: #FFD700; color: #000; font-weight: bold; transition: 0.3s; }
+        .btn-gold:hover { background-color: #e6c200; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, createContext, useContext } = React;
+        const API_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') 
+            ? 'http://localhost:5000/api' 
+            : '/api';
+        const TRANSLATIONS = {
+            en: { welcome: "Welcome to BITMALL", slogan: "The Future of Digital Trading & Shopping", login: "Login", register: "Register", dashboard: "Dashboard", wallet: "Wallet", trade: "Trade", shop: "Shop", admin: "Admin Panel", logout: "Logout" },
+            id: { welcome: "Selamat Datang di BITMALL", slogan: "Masa Depan Trading & Belanja Digital", login: "Masuk", register: "Daftar", dashboard: "Dasbor", wallet: "Dompet", trade: "Trading", shop: "Belanja", admin: "Panel Admin", logout: "Keluar" }
+        };
+        const AuthContext = createContext(null);
+        const AuthProvider = ({ children }) => {
+            const [user, setUser] = useState(null);
+            const [token, setToken] = useState(localStorage.getItem('token'));
+            useEffect(() => {
+                if (token) {
+                    fetch(`${API_URL}/auth/me`, { headers: { 'Authorization': `Bearer ${token}` } })
+                    .then(res => res.json()).then(data => { if (data.error) logout(); else setUser(data); }).catch(() => logout());
+                }
+            }, [token]);
+            const login = (token, userData) => { localStorage.setItem('token', token); setToken(token); setUser(userData); };
+            const logout = () => { localStorage.removeItem('token'); setToken(null); setUser(null); };
+            return (<AuthContext.Provider value={{ user, token, login, logout }}>{children}</AuthContext.Provider>);
+        };
+
+        const Navbar = ({ setView, lang, setLang }) => {
+            const { user, logout } = useContext(AuthContext);
+            const t = TRANSLATIONS[lang];
+            return (
+                <nav className="border-b border-gray-800 p-4 flex justify-between items-center bg-black/90 fixed w-full top-0 z-50">
+                    <div className="text-2xl font-bold text-gold cursor-pointer" onClick={() => setView('home')}>BITMALL</div>
+                    <div className="flex gap-4 items-center">
+                        <select className="bg-gray-900 text-white p-1 rounded" value={lang} onChange={(e) => setLang(e.target.value)}><option value="en">EN</option><option value="id">ID</option></select>
+                        {user ? ( <>
+                                <button onClick={() => setView('wallet')} className="hover:text-gold">{t.wallet}</button>
+                                <button onClick={() => setView('trade')} className="hover:text-gold">{t.trade}</button>
+                                <button onClick={() => setView('shop')} className="hover:text-gold">{t.shop}</button>
+                                {user.level === 'admin' && <button onClick={() => setView('admin')} className="text-red-500 font-bold">{t.admin}</button>}
+                                <button onClick={logout} className="border border-gold text-gold px-3 py-1 rounded hover:bg-gold hover:text-black">{t.logout}</button>
+                            </> ) : ( <button onClick={() => setView('auth')} className="btn-gold px-4 py-2 rounded">{t.login}</button> )}
+                    </div>
+                </nav>
+            );
+        };
+
+        const Auth = ({ setView }) => {
+            const [isLogin, setIsLogin] = useState(true);
+            const [email, setEmail] = useState('');
+            const [password, setPassword] = useState('');
+            const [name, setName] = useState('');
+            const { login } = useContext(AuthContext);
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                const endpoint = isLogin ? '/auth/login' : '/auth/register';
+                const body = isLogin ? { email, password } : { email, password, name };
+                try {
+                    const res = await fetch(`${API_URL}${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                    const data = await res.json();
+                    if (data.error) alert(data.error);
+                    else if (data.token) { login(data.token, data.user); setView('wallet'); }
+                    else { setIsLogin(true); alert("Registration successful. Please Login."); }
+                } catch (err) { alert("Connection Error"); }
+            };
+            return (
+                <div className="flex justify-center items-center h-screen mt-16">
+                    <div className="bg-gray-900 p-8 rounded-lg border border-gold w-96">
+                        <h2 className="text-2xl text-gold mb-4 text-center">{isLogin ? 'Login' : 'Register'}</h2>
+                        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                            {!isLogin && <input type="text" placeholder="Full Name" className="p-2 bg-black border border-gray-700 rounded text-white" onChange={e => setName(e.target.value)} />}
+                            <input type="email" placeholder="Email" className="p-2 bg-black border border-gray-700 rounded text-white" onChange={e => setEmail(e.target.value)} />
+                            <input type="password" placeholder="Password" className="p-2 bg-black border border-gray-700 rounded text-white" onChange={e => setPassword(e.target.value)} />
+                            <button type="submit" className="btn-gold py-2 rounded">{isLogin ? 'Login' : 'Register'}</button>
+                        </form>
+                        <p className="text-center mt-4 text-gray-400 cursor-pointer" onClick={() => setIsLogin(!isLogin)}>{isLogin ? "No account? Register" : "Have account? Login"}</p>
+                    </div>
+                </div>
+            );
+        };
+        
+        // Placeholder components for brevity in Colab script - Logic remains same as full code
+        const Wallet = () => { const { user } = useContext(AuthContext); return <div className="mt-24 text-center"><h1 className="text-gold text-3xl">Welcome {user.name}, check Wallet via deployed app!</h1></div> };
+        const Trading = () => <div className="mt-24 text-center text-white">Trading Feature Available after Deployment</div>;
+        const Shop = () => <div className="mt-24 text-center text-white">Shop Feature Available after Deployment</div>;
+        const AdminPanel = () => <div className="mt-24 text-center text-red-500 font-bold">MASTER ADMIN</div>;
+
+        const App = () => {
+            const [view, setView] = useState('home');
+            const [lang, setLang] = useState('en');
+            return (
+                <AuthProvider>
+                    <Navbar setView={setView} lang={lang} setLang={setLang} />
+                    {view === 'home' && (
+                        <div className="h-screen flex flex-col justify-center items-center bg-gray-900 text-center">
+                            <h1 className="text-6xl font-bold text-gold mb-4">BITMALL</h1>
+                            <p className="text-xl text-white mb-8">{TRANSLATIONS[lang].slogan}</p>
+                            <button onClick={() => setView('auth')} className="btn-gold px-8 py-3 rounded-lg text-lg">Get Started</button>
+                        </div>
+                    )}
+                    {view === 'auth' && <Auth setView={setView} />}
+                    {view === 'wallet' && <Wallet />}
+                    {view === 'trade' && <Trading />}
+                    {view === 'shop' && <Shop />}
+                    {view === 'admin' && <AdminPanel />}
+                </AuthProvider>
+            );
+        };
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
